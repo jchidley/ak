@@ -8,7 +8,7 @@ GPG-encrypted secret storage with gpg-agent passphrase caching. On Jack's machin
 ~/git/ak/
 ├── bin/
 │   ├── ak                  # Main CLI (bash)
-│   ├── ak-test             # Test all API keys
+│   ├── ak-test             # Retained provider smoke script, not a validation gate
 │   ├── ak-functions.sh     # Legacy/convenience shell functions; do not auto-load
 │   ├── ak.ps1              # Retained cross-platform code; not an approved local fallback
 │   └── review-api-usage    # Monthly security review checklist
@@ -26,20 +26,9 @@ Reviews are read-only. Prefer the consuming skill's managed launcher for the sin
 
 `bin/ak` is an administrative Bash CLI, not a sandbox. Name validation is not uniform across all commands; use reviewed literal service names for approved administration. YAML parsing is limited, and direnv can skip unavailable services or leave partial environment changes. Explicit export fails without emitting an assignment when the credential is unavailable; legacy bulk export can still mask a failed decrypt. Consumers must verify their required credential is present without logging it. No secret retrieval is implied by this reference.
 
-## Commands
+## Commands and inventory
 
-```bash
-ak init                # Select GPG key, create directories
-ak list                # List services with secret status
-ak get <service>       # Decrypt secret to stdout
-ak env-var <service>   # Print variable name; rejects export:false services
-ak set <service>       # Store secret (prompts for value)
-ak show <service>      # Display service YAML metadata
-ak edit <service>      # Edit service YAML (creates template if missing)
-ak open <service>      # Open service URL in browser
-ak export [service]    # Prefer one explicit service; export:false services are rejected
-ak rotate <service>    # Show metadata + open URL for rotation workflow
-```
+From the checkout root, `bash bin/ak --help` lists command syntax and `bash bin/ak list` shows the current service inventory without decrypting values. [Service YAML files](services/) own variable names, management URLs, and rotation and recovery notes. `ak show <service>` displays that metadata, which can include private notes.
 
 ## Service YAML Format
 
@@ -54,54 +43,31 @@ last_rotated: 2026-01-16T14:16:49+01:00
 export: true           # Set false for credentials that must never enter an environment
 ```
 
-## Configured Services
-
-| Service | Env Var | API Base | Auth Header |
-|---------|---------|----------|-------------|
-| anthropic | ANTHROPIC_API_KEY | https://api.anthropic.com/v1 | `x-api-key: $KEY` + `anthropic-version: 2023-06-01` |
-| brave | BRAVE_API_KEY | https://api.search.brave.com/res/v1 | `X-Subscription-Token: $KEY` |
-| deepseek | DEEPSEEK_API_KEY | https://api.deepseek.com/v1 | `Authorization: Bearer $KEY` |
-| github | GITHUB_TOKEN | https://api.github.com | `Authorization: Bearer $KEY` |
-| google-ai | GOOGLE_AI_API_KEY | https://generativelanguage.googleapis.com/v1 | `?key=$KEY` (query param) |
-| google-genai | GOOGLE_GENAI_API_KEY | https://generativelanguage.googleapis.com/v1 | `?key=$KEY` (query param) |
-| groq | GROQ_API_KEY | https://api.groq.com/openai/v1 | `Authorization: Bearer $KEY` |
-| moonshot | MOONSHOT_API_KEY | https://api.moonshot.ai/v1 | `Authorization: Bearer $KEY` |
-| openai | OPENAI_API_KEY | https://api.openai.com/v1 | `Authorization: Bearer $KEY` |
-| spider | SPIDER_API_KEY | https://api.spider.cloud/v1 | `Authorization: Bearer $KEY` |
-
 ## Shell Integration
 
-Link only the administrative CLI inside the nominated WSL distro:
-
-```bash
-ln -sfn "$HOME/git/ak/bin/ak" "$HOME/.local/bin/ak"
-```
+See [installation and shell integration](README.md#installation-and-shell-integration) for the CLI and optional SSH askpass links.
 
 A managed `.envrc` may call `use_ak` with a reviewed, explicit service allowlist. Windows PowerShell imports the same managed profile from the nominated WSL vault, duplicating environment variables but not secret storage. No-argument `use_ak`, unbounded shell startup exports, Credential Manager, and Bitwarden are not approved fallbacks.
 
 ## GPG Configuration
 
-### Key Selection
+### Unlock and key selection
 
-```bash
-ak init  # Lists keys, prompts for selection, saves to .gpg-key-id
-```
+Background reads (direnv, Windows helpers, and jobs) cannot prompt for a passphrase. If GPG needs one, unlock through the visible login in the nominated WSL distro. Pinentry is allowed only for an explicitly enabled, visible terminal. Starting `gpg-agent` alone does not unlock it.
 
-### Agent Cache (~/.gnupg/gpg-agent.conf)
+`ak init` is for approved setup, not unlocking. It selects an existing GPG recipient, creates storage directories, and records the selected key in `.gpg-key-id`.
 
-```
+### Agent cache
+
+Example `~/.gnupg/gpg-agent.conf` settings only; the active configuration determines the cache lifetime and pinentry program:
+
+```text
 default-cache-ttl 72000
 max-cache-ttl 72000
 pinentry-program /usr/bin/pinentry-gnome3
 ```
 
-Reload: `gpgconf --kill gpg-agent`
-
-### Lock Immediately
-
-```bash
-gpgconf --kill gpg-agent
-```
+`gpgconf --kill gpg-agent` stops the agent and clears its cached passphrases, affecting other consumers. Do not run it as routine validation. Clearing the cache does not revoke credentials already retrieved by a process.
 
 ## Cross-Machine Sync
 
@@ -133,40 +99,16 @@ ak set <service>     # Paste new key
 - **Export control**: `export: false` prevents both bulk and explicit shell export
 - **Exposure**: Once unlocked, any user process in the nominated distro can decrypt for the cache duration
 
-## Risk Tiers (as of 2026-01-16)
-
-**CRITICAL** (code/repo access): github (expires 2026-01-23)
-**LIMITED** (capped by credit): anthropic ($0), openai ($37.86), deepseek ($49.99), moonshot ($22.75), spider ($39.01), groq ($20 limit)
-**FREE**: brave (2000 queries/month), google-ai, google-genai
-
 ## Monthly Review
 
 `bash bin/review-api-usage` prints a historical dashboard/rotation checklist; it does not inspect accounts or establish current balances, limits or provider terms. Any account access, revocation, replacement or paid validation requires its own scope and approval.
 
 ## Troubleshooting
 
-**"No GPG key configured"**
-```bash
-ak init
-```
-
-**Prompts every time**
-```bash
-gpgconf --launch gpg-agent
-grep cache-ttl ~/.gnupg/gpg-agent.conf
-```
-
-**Direnv not loading**
-```bash
-direnv allow
-ls -la ~/.config/direnv/lib/ak.sh
-```
-
-**"gpg: decryption failed: No secret key"**
-```bash
-gpg --list-secret-keys  # Verify key exists
-cat .gpg-key-id         # Check stored key ID matches
-```
+- **Credential unavailable:** Check the read-only inventory first. If the encrypted file is present but the cache is cold, use the [visible-login unlock path](#unlock-and-key-selection). If the visible login keeps prompting, inspect the active cache settings in `~/.gnupg/gpg-agent.conf`.
+- **“No GPG key configured”:** Check that you are in the nominated WSL distro and that the vault has a `.gpg-key-id`. Use `ak init` only for approved setup, not to repair a failed read.
+- **Direnv not loading:** Check that `~/.config/direnv/lib/ak.sh` points to [the integration](integrations/direnv.sh) and that `.envrc` uses the reviewed allowlist. `direnv allow` authorizes that file to run.
+- **“gpg: decryption failed: No secret key”:** In the nominated distro, use `gpg --list-secret-keys` to check whether the recipient recorded in `.gpg-key-id` is available. Re-selecting a recipient does not change which key can decrypt an existing file.
 
 ## Legacy
 
@@ -174,7 +116,7 @@ The `legacy/` directory contains archived Bitwarden integration docs from before
 
 ## Testing
 
-Use the [README validation commands](README.md#validation) for routine checks. The optional `tests/ak.bats` suite and the standalone export check use synthetic GPG fixtures; they do not validate real provider or encryption behaviour.
+Use the [README validation commands](README.md#validation) for routine checks. The standalone export check uses synthetic GPG fixtures; it does not validate real provider or encryption behaviour.
 
 `bin/ak-test` retrieves multiple credentials, performs provider requests including generation/crawling, can expose keys in process arguments, and prints some failures without failing the overall run. It is not a reliable success gate or an approved bulk credential consumer. Use a separately reviewed provider-specific check only when needed and authorized.
 
