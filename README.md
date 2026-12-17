@@ -45,6 +45,21 @@ Source code directories do not need to be added to `PATH`. A reviewed `.envrc` m
 - Services marked `export: false` cannot be exported, even when named explicitly
 - Windows Credential Manager and Bitwarden are not fallbacks for the nominated WSL store
 
+## Validation
+
+From the checkout root, run ShellCheck on changed Bash scripts. For changes to explicit export, run the standalone check with synthetic data and fake GPG. Neither check needs Bats or a live vault.
+
+```bash
+shellcheck --severity=warning --shell=bash bin/ak tests/export-check.sh
+bash tests/export-check.sh
+```
+
+For changes to the retained PowerShell code, run the Windows/WSL skill’s pinned PSScriptAnalyzer wrapper. The offline invocation uses its verified module cache:
+
+```bash
+bash "$HOME/git/agent-skills/skills/windows-env/ps-lint" --offline bin/ak.ps1 bin/build-credmanager.ps1
+```
+
 ## Documentation
 
 See `LLM.md` for administrative effects and implementation limits. Legacy shell bulk-load helpers, alternate-platform code and broad `ak-test` provider smoke are retained, not approved fallback/startup or success-gate recipes. The reviewed direnv allowlist can skip unavailable services; consumers must check their required value internally without logging it.

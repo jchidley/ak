@@ -347,13 +347,10 @@ cmd_export() {
     local service="$1"
     
     if [[ -n "$service" ]]; then
-        local env_var
+        local env_var value
         env_var=$(cmd_env_var "$service") || return
-        
-        if [[ -f "$SECRETS_DIR/${service}.gpg" ]]; then
-            local value=$(cmd_get "$service")
-            printf 'export %s=%q\n' "$env_var" "$value"
-        fi
+        value=$(cmd_get "$service") || return
+        printf 'export %s=%q\n' "$env_var" "$value"
     else
         shopt -s nullglob
         for svc_file in "$SERVICES_DIR"/*.yaml; do

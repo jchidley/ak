@@ -24,7 +24,7 @@ GPG-encrypted secret storage with gpg-agent passphrase caching. On Jack's machin
 
 Reviews are read-only. Prefer the consuming skill's managed launcher for the single explicitly needed service, capturing its value internally; never invoke a value-returning helper alone in an agent tool call. Read-only inventory does not require decryption. Installation/link replacement, initialisation, metadata edits, secret storage/rotation, GPG configuration and cross-machine transfer require concrete approval. Do not use these administrative recipes as automatic recovery for a failed read.
 
-`bin/ak` is an administrative Bash CLI, not a sandbox. Name validation is not uniform across all commands; use reviewed literal service names for approved administration. YAML parsing is limited, explicit export can mask a failed decrypt, and direnv can skip unavailable services or leave partial environment changes. Consumers must verify their required credential is present without logging it. No secret retrieval is implied by this reference.
+`bin/ak` is an administrative Bash CLI, not a sandbox. Name validation is not uniform across all commands; use reviewed literal service names for approved administration. YAML parsing is limited, and direnv can skip unavailable services or leave partial environment changes. Explicit export fails without emitting an assignment when the credential is unavailable; legacy bulk export can still mask a failed decrypt. Consumers must verify their required credential is present without logging it. No secret retrieval is implied by this reference.
 
 ## Commands
 
@@ -174,12 +174,9 @@ The `legacy/` directory contains archived Bitwarden integration docs from before
 
 ## Testing
 
-```bash
-# Retained broad provider smoke script; do not use for routine validation:
-# bash bin/ak-test
-```
+Use the [README validation commands](README.md#validation) for routine checks. The optional `tests/ak.bats` suite and the standalone export check use synthetic GPG fixtures; they do not validate real provider or encryption behaviour.
 
-`bin/ak-test` retrieves multiple credentials, performs provider requests including generation/crawling, can expose keys in process arguments, and prints some failures without failing the overall run. It is not a reliable success gate or an approved bulk credential consumer. Use a separately reviewed provider-specific check only when needed and authorized. `tests/ak.bats` uses synthetic GPG fixtures; that does not validate real provider or encryption behavior.
+`bin/ak-test` retrieves multiple credentials, performs provider requests including generation/crawling, can expose keys in process arguments, and prints some failures without failing the overall run. It is not a reliable success gate or an approved bulk credential consumer. Use a separately reviewed provider-specific check only when needed and authorized.
 
 Historical Bitwarden automation experiments are retained under `legacy/bitwarden/`; they are not active workspace credential commands.
 
